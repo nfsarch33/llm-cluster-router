@@ -1328,7 +1328,11 @@ func (r *router) handleProxy(w http.ResponseWriter, req *http.Request) {
 		}
 	}
 	model := extractModel(body)
-	node := r.selectNodeFromSnap(snap, model, tier, "", class, personal)
+	affKey := ""
+	if snap.cfg.SessionAffinity {
+		affKey = sessionAffinityKey(req.Header, model, body)
+	}
+	node := r.selectNodeKeyed(snap, model, tier, nil, class, personal, affKey)
 	if node == nil && personal {
 		// Fail closed — the enforce mode with no marked node, or every
 		// pii-local node unhealthy: never spill to a cloud node.
@@ -1464,7 +1468,7 @@ func (r *router) handleProxy(w http.ResponseWriter, req *http.Request) {
 				candidate.breaker.RecordFailure()
 			}
 			lastErr = err
-			next := r.selectNodeFromSnapExcluding(snap, model, tier, tried, class, personal)
+			next := r.selectNodeKeyed(snap, model, tier, tried, class, personal, affKey)
 			if next != nil {
 				requestRetries.WithLabelValues(model, candidate.cfg.Name).Inc()
 			}
@@ -1504,7 +1508,7 @@ func (r *router) handleProxy(w http.ResponseWriter, req *http.Request) {
 					// Retry the SAME node once more on the next healthy key
 					// by not adding it to the exclude set this pass.
 					delete(tried, candidate.cfg.Name)
-					next := r.selectNodeFromSnapExcluding(snap, model, tier, tried, class, personal)
+					next := r.selectNodeKeyed(snap, model, tier, tried, class, personal, affKey)
 					tried[candidate.cfg.Name] = struct{}{}
 					if next != nil && next.cfg.Name == candidate.cfg.Name {
 						requestRetries.WithLabelValues(model, candidate.cfg.Name).Inc()
@@ -1523,7 +1527,7 @@ func (r *router) handleProxy(w http.ResponseWriter, req *http.Request) {
 			}
 			heldResp, heldNode, heldCancel = resp, candidate, attemptCancel
 			lastErr = nil
-			next := r.selectNodeFromSnapExcluding(snap, model, tier, tried, class, personal)
+			next := r.selectNodeKeyed(snap, model, tier, tried, class, personal, affKey)
 			if next != nil {
 				requestRetries.WithLabelValues(model, candidate.cfg.Name).Inc()
 			}
@@ -1704,9 +1708,18 @@ func (r *router) selectNodeFromSnap(snap routerSnap, model, targetTier, excludeN
 // the strict M3 -> fallback ordering is expressed in config (M3 keys share the
 // lowest priority; the fallback tier sits at a higher priority number).
 func (r *router) selectNodeFromSnapExcluding(snap routerSnap, model, targetTier string, excluded map[string]struct{}, class proxy.WorkloadClass, personal bool) *upstreamNode {
+	return r.selectNodeKeyed(snap, model, targetTier, excluded, class, personal, "")
+}
+
+// selectNodeKeyed is selectNodeFromSnapExcluding plus session affinity: a
+// non-empty affKey picks from the top bucket by weighted rendezvous hashing
+// (see rendezvousPick) instead of the shared round-robin counter, so one
+// session keeps hitting one node while that node stays eligible.
+func (r *router) selectNodeKeyed(snap routerSnap, model, targetTier string, excluded map[string]struct{}, class proxy.WorkloadClass, personal bool, affKey string) *upstreamNode {
 	type bucket struct {
 		priority   int
-		candidates []*upstreamNode
+		candidates []*upstreamNode // each node repeated weight times, for round-robin
+		nodes      []*upstreamNode // each node once, for rendezvous
 	}
 
 	targetTier = strings.TrimSpace(targetTier)
@@ -1749,6 +1762,7 @@ func (r *router) selectNodeFromSnapExcluding(snap routerSnap, model, targetTier 
 			for i := 0; i < node.cfg.Weight; i++ {
 				b.candidates = append(b.candidates, node)
 			}
+			b.nodes = append(b.nodes, node)
 		}
 	}
 	if len(buckets) == 0 {
@@ -1761,7 +1775,11 @@ func (r *router) selectNodeFromSnapExcluding(snap routerSnap, model, targetTier 
 	}
 	sort.Ints(priorities)
 
-	candidates := buckets[priorities[0]].candidates
+	top := buckets[priorities[0]]
+	if affKey != "" {
+		return rendezvousPick(top.nodes, affKey)
+	}
+	candidates := top.candidates
 	idx := int(r.rr.Add(1)-1) % len(candidates)
 	return candidates[idx]
 }
