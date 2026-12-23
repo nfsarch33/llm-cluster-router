@@ -171,3 +171,9 @@ nodes:
 smart_route:
   enabled: false
   policy_file: configs/smartroute.example.yml
+
+# Keep each conversation on one upstream so the engine prompt cache covers
+# the earlier turns (X-Session-Id header, else a hash of the model and the
+# first system and user message). Falls to the next-ranked node when the
+# pinned one is unhealthy. Off by default (weighted round-robin).
+session_affinity: false

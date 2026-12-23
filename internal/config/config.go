@@ -63,6 +63,14 @@ type Config struct {
 	// route gates. Both fields must be set for the feature to activate;
 	// absent or disabled means the router behaves exactly as before.
 	SmartRoute SmartRouteConfig `yaml:"smart_route"`
+	// SessionAffinity keeps each conversation on one upstream so the
+	// engine's prompt cache covers the earlier turns. The session is the
+	// X-Session-Id header, or else a hash of the model and the first system
+	// and user message. Nodes are still filtered first (class, PII, health,
+	// breaker, tier, model) and the session falls to its next-ranked node
+	// when its own is not eligible. Off by default: routing is the existing
+	// weighted round-robin.
+	SessionAffinity bool `yaml:"session_affinity"`
 }
 
 // SmartRouteConfig points the router at a smartroute policy file.
