@@ -54,9 +54,12 @@ check_model() {
 # wrong reason.
 check_auth_gate() {
   local code
+  # || true on this probe and the agent gate's: with nothing listening curl exits 7,
+  # and under set -e that ended the run with no RESULT line. curl prints
+  # 000 then, and the case below reports it as a failure.
   code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$ROUTER/v1/chat/completions" \
     -H 'Content-Type: application/json' \
-    -d '{"model":"'"$MODEL"'","messages":[{"role":"user","content":"hi"}],"max_tokens":8}')
+    -d '{"model":"'"$MODEL"'","messages":[{"role":"user","content":"hi"}],"max_tokens":8}') || true
   case "$code" in
     401) ok "Auth gate regression (unauthenticated request refused with 401)";;
     *) fail "Auth gate regression" "unauthenticated /v1/chat/completions returned $code, want 401";;
@@ -91,7 +94,7 @@ check_agent_gate() {
   [ -n "${LLM_ROUTER_TOKEN:-}" ] || { fail "Agent gate regression" "no router token"; return; }
   code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 240 "$ROUTER/v1/chat/completions" \
     -H 'Content-Type: application/json' -H 'X-Helixon-Agent: codex' -H "Authorization: Bearer $LLM_ROUTER_TOKEN" \
-    -d '{"model":"'"$MODEL"'","messages":[{"role":"user","content":"hi"}],"max_tokens":8}')
+    -d '{"model":"'"$MODEL"'","messages":[{"role":"user","content":"hi"}],"max_tokens":8}') || true
   case "$code" in
     200|403) ok "Agent gate regression (the codex probe answered $code)";;
     401) fail "Agent gate regression" "the probe got 401: the token is wrong, not a gate decision";;
@@ -131,7 +134,7 @@ eval_checks() {
       ok "Quality matrix (fleet-bench)"
     else fail "Quality matrix (fleet-bench)"; fi
   else
-    echo "notice: fleet-bench is not installed at $HOME/runs/fleet-bench; perf lane only"
+    fail "Quality matrix (fleet-bench)" "fleet-bench is not installed at $HOME/runs/fleet-bench; a step that cannot run is a failure"
   fi
   python3 - "$OUT" <<'PY'
 import json, pathlib, sys
@@ -167,6 +170,8 @@ case "$url" in
   */healthz) exit "${STUB_ROUTER:-0}";;
   */health)  exit "${STUB_MODEL:-0}";;
   */v1/chat/completions)
+    # the router-down case is dead on this path too, as a closed port is
+    [ -n "${STUB_ROUTER:-}" ] && exit 7
     auth=0; agent=0; w=0
     for a in "$@"; do
       case "$a" in "Authorization: Bearer "*) auth=1;; "X-Helixon-Agent: "*) agent=1;; -w) w=1;; esac
@@ -240,7 +245,8 @@ EOF
     fi
   }
   run_case e2e-green            e2e 0
-  run_case eval-green           eval 0
+  run_case eval-green           eval 0 "HOME=$t/home-fb"
+  run_case eval-matrix-missing  eval 1
   run_case eval-with-fleet-bench eval 0 "HOME=$t/home-fb"
   if grep -q 'stub fleet-bench' "$t/eval-with-fleet-bench.log" && [ -f "$t/out-eval-with-fleet-bench/matrix.json" ]; then
     pass=$((pass + 1)); echo "  [PASS] eval-with-fleet-bench wrote the matrix report"

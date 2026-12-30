@@ -66,7 +66,7 @@ rg -n '^//go:build' --glob '*.go' | sed 's/.*go:build //' | sort -u
 | `socks5_stream` | SOCKS5 streaming coverage | `make vet-tags` only — no runner yet |
 | `adr083_test` | ADR-083 checklist assertions | `make vet-tags` only — no runner yet |
 | `release_gate_test` | release-gate script assertions | `make vet-tags` only — no runner yet |
-| `live_e2e` | `TestLive_*` against a deployed edge | `scripts/ci/live-checks.sh e2e` every 6 hours from a timer; `make live-e2e` on demand |
+| `live_e2e` | `TestLive_*` against a deployed edge | `scripts/ci/live-checks.sh e2e` every 6 hours from a timer, once the timer's first green run is on record (until then the scheduled workflow runs it); `make live-e2e` on demand |
 
 The three tags marked "no runner yet" are honestly labelled rather than
 quietly listed. They compile; nothing asserts they pass. That is a known gap,

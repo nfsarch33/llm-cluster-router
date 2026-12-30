@@ -3,7 +3,8 @@
 Measured on the primary GPU host (2× RTX 3090, no NVLink; RTX 2070 excluded from the
 pool), llama-server CUDA build, `qwen-local.service`. All numbers from live
 runs on 2026-08-20; the weekly eval lane (`scripts/ci/live-checks.sh eval`,
-run from a timer) re-measures and writes its reports under
+run from a timer once the timer's first green run is on record, until then on
+demand) re-measures and writes its reports under
 `~/runs/live-checks` so drift is caught automatically.
 
 ## Locked serving configuration (and why)
