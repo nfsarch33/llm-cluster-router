@@ -22,6 +22,14 @@ jobs:
       - run: bash scripts/ci/check-runner-labels.sh --self-test
       - run: bash scripts/ci/check-runner-labels.sh
 
+  live-checks:
+    name: live-checks.sh self-test (stubbed stack, local clone source)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/ci/live-checks.sh --self-test
+
   test:
     runs-on: ubuntu-latest
     steps:

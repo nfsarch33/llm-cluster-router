@@ -213,7 +213,7 @@ Integration and end-to-end tests are behind build tags so the default lane stays
 
 ### CI and enforcement
 
-Required status checks on `main` (admins included): `leak-scan`, `gitleaks`, `test`, `security` — a PR cannot merge until all four pass on the self-hosted runner. Two E2E lanes run every 6 hours and on push: `live-e2e` (the deployed edge: routing, credential injection, CONNECT boundary) and `local-e2e` (the local serving topology: router health, model health, a real chat round-trip, the agent gate, policy validation). Mirror CI locally with `make vet test integration lint security`, and `make live-e2e` for the live lane.
+Required status checks on `main` (admins included): `leak-scan`, `gitleaks`, `test`, `security` — a PR cannot merge until all four pass on GitHub-hosted runners. Two E2E lanes run every 6 hours: `live-e2e` (the deployed edge: routing, credential injection, CONNECT boundary) and `local-e2e` (the local serving topology: router health, model health, a real chat round-trip, the agent gate, policy validation), together in `scripts/ci/live-checks.sh e2e`, run from a timer on the machine that serves; the weekly eval is `scripts/ci/live-checks.sh eval`. Until the timer's first green run, the `live-e2e` and `local-e2e` workflows run the same steps. A step that cannot run fails there; it never skips. Mirror CI locally with `make vet test integration lint security`, and `make live-e2e` for the live lane.
 
 Release readiness criteria live in [docs/release-readiness.md](docs/release-readiness.md).
 
