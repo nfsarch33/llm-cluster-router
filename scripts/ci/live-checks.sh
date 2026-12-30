@@ -31,7 +31,7 @@ MODEL_URL=http://127.0.0.1:8010
 MODEL=qwen3.8-27b-local
 # The default clone source is this repository's own module path (go.mod), so
 # the script names no account: a timer's checkout is this repository.
-MODULE=$(sed -n 's/^module //p' "$(dirname "$0")/../../go.mod")
+MODULE=$(sed -n 's/^module //p' "$(dirname "$0")/../../go.mod" 2>/dev/null || true)
 SOURCE="${LIVE_CHECKS_SOURCE:-https://$MODULE}"
 OUT="${LIVE_CHECKS_OUT:-$HOME/runs/live-checks}"
 FAILS=0
@@ -265,6 +265,10 @@ case "${1:-}" in
   e2e|eval|all) MODE="$1";;
   *) awk 'NR > 1 && !/^#/ {exit} NR > 1 {sub(/^# ?/, ""); print}' "$0"; exit 2;;
 esac
+if [ "$SOURCE" = "https://" ]; then
+  echo "FAIL  no clone source: LIVE_CHECKS_SOURCE is unset and go.mod is not two directories above this script"
+  echo "RESULT fail"; exit 2
+fi
 
 tree=$(mktemp -d "${TMPDIR:-/tmp}/live-checks.XXXXXX")
 trap 'rm -rf "$tree"' EXIT
