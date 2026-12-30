@@ -2,8 +2,9 @@
 
 Measured on the primary GPU host (2× RTX 3090, no NVLink; RTX 2070 excluded from the
 pool), llama-server CUDA build, `qwen-local.service`. All numbers from live
-runs on 2026-08-20; the weekly [`local-eval`](../.github/workflows/local-eval.yml)
-lane re-measures and uploads artifacts so drift is caught automatically.
+runs on 2026-08-20; the weekly eval lane (`scripts/ci/live-checks.sh eval`,
+run from a timer) re-measures and writes its reports under
+`~/runs/live-checks` so drift is caught automatically.
 
 ## Locked serving configuration (and why)
 
@@ -47,7 +48,7 @@ collapse. Raise `--parallel` only after re-running this sweep.
 corpus (code / reasoning / summarisation / translation / chat, each with a
 pass predicate) against `qwen3.8-27b-local` through the router — directly
 comparable to the Qwen3.6 baseline numbers recorded in fleet-bench. Latest
-results live in the `local-eval` workflow artifacts; the first Qwen3.8 run's
+results live under `~/runs/live-checks`; the first Qwen3.8 run's
 summary is recorded in the v18755 handoff.
 
 ## Scaling option: 4× RTX 3090 (96 GiB)
@@ -68,7 +69,8 @@ version:
   ≥1600 W PSU or ~275 W power limits; consumer-board PCIe lanes are fine for
   layer-split, hostile to row-split.
 - **Decision gate:** run the quality matrix on Q4 vs Q6 vs Q8 *before*
-  moving hardware — projections above must be confirmed by `local-eval`.
+  moving hardware — projections above must be confirmed by the weekly eval
+  (`scripts/ci/live-checks.sh eval`).
 
 ## How to re-benchmark (agents and operators)
 
