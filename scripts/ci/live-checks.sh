@@ -22,14 +22,17 @@
 #   HELIXCHANNEL_*        the live regression suite's own variables, read by
 #                         internal/channel/live_e2e_test.go
 #   LIVE_CHECKS_SOURCE    git URL to clone main from; the default is this
-#                         repository's public URL
+#                         repository's module path (its go.mod), over https
 #   LIVE_CHECKS_OUT       where eval writes; default $HOME/runs/live-checks
 set -euo pipefail
 
 ROUTER=http://127.0.0.1:8787
 MODEL_URL=http://127.0.0.1:8010
 MODEL=qwen3.8-27b-local
-SOURCE="${LIVE_CHECKS_SOURCE:-https://github.com/nfsarch33/llm-cluster-router}"
+# The default clone source is this repository's own module path (go.mod), so
+# the script names no account: a timer's checkout is this repository.
+MODULE=$(sed -n 's/^module //p' "$(dirname "$0")/../../go.mod")
+SOURCE="${LIVE_CHECKS_SOURCE:-https://$MODULE}"
 OUT="${LIVE_CHECKS_OUT:-$HOME/runs/live-checks}"
 FAILS=0
 
